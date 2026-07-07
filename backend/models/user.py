@@ -1,8 +1,6 @@
 from factory import db
 from datetime import datetime, timezone
-from pydantic import BaseModel, ConfigDict
-from utils.response_schema import OrmBase, ResponseBase
-from typing import Optional
+from utils.response_schema import OrmBase
 from werkzeug.security import check_password_hash, generate_password_hash
 
 
@@ -12,6 +10,9 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(128), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(256))
+
+    name = db.Column(db.String(64), nullable=False, index=True)
+    points = db.Column(db.Integer, default=0)
 
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
@@ -23,6 +24,14 @@ class User(db.Model):
     def password(self, password: str):
         self.password_hash = generate_password_hash(password)
 
+    @property
+    def has_password(self) -> bool:
+        return bool(self.password_hash)
+
+    @property
+    def display_name(self) -> str:
+        return self.name.strip()
+
     def verify_password(self, password: str):
         return check_password_hash(self.password_hash, password)
 
@@ -32,4 +41,6 @@ class User(db.Model):
 
 class UserResponse(OrmBase):
     email: str
+    name: str
+    points: int
     created_at: datetime

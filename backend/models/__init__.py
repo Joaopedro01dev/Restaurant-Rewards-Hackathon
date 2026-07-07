@@ -1,1 +1,5 @@
 from .user import User
+from .coupons import Coupons
+from .dishe import Dishe
+from .dishe_categories import Dish_Categories
+from .order import Order
