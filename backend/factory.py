@@ -45,10 +45,21 @@ def create_app():
 
         return current_user
 
-    from controllers import user_controller, auth_controller
+    from controllers import (
+        user_controller,
+        auth_controller,
+        coupons_controller,
+        dish_categories_controller,
+        dishes_controller,
+        orders_controller,
+    )
 
     app.register_blueprint(user_controller)
     app.register_blueprint(auth_controller)
+    app.register_blueprint(coupons_controller)
+    app.register_blueprint(dish_categories_controller)
+    app.register_blueprint(dishes_controller)
+    app.register_blueprint(orders_controller)
 
     api.register(app)
 

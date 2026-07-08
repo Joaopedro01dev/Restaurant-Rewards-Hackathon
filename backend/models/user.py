@@ -7,9 +7,13 @@ from werkzeug.security import check_password_hash, generate_password_hash
 class User(db.Model):
     __tablename__ = "user"
 
+    ROLE_ADMIN = "adm"
+    ROLE_USER = "usuario"
+
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(128), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(256))
+    role = db.Column(db.String(16), nullable=False, default=ROLE_USER)
 
     name = db.Column(db.String(64), nullable=False, index=True)
     points = db.Column(db.Integer, default=0)
@@ -32,6 +36,10 @@ class User(db.Model):
     def display_name(self) -> str:
         return self.name.strip()
 
+    @property
+    def is_admin(self) -> bool:
+        return self.role == self.ROLE_ADMIN
+
     def verify_password(self, password: str):
         return check_password_hash(self.password_hash, password)
 
@@ -41,6 +49,7 @@ class User(db.Model):
 
 class UserResponse(OrmBase):
     email: str
+    role: str
     name: str
     points: int
     created_at: datetime

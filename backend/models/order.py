@@ -10,6 +10,7 @@ class Order(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, ForeignKey("user.id"), nullable=False)
     dishe_id = db.Column(db.Integer, ForeignKey("dishe.id"), nullable=False)
+    coupon_id = db.Column(db.Integer, ForeignKey("coupons.id"), nullable=True)
     quantity = db.Column(db.Integer, nullable=False, default=1)
     payment_method = db.Column(db.String(32), nullable=False, default="cash")
     period = db.Column(db.String(16), nullable=False, default="morning")
@@ -21,7 +22,7 @@ class Order(db.Model):
         kwargs.setdefault("quantity", 1)
         kwargs.setdefault("payment_method", "cash")
         kwargs.setdefault("period", "morning")
-        kwargs.setdefault("used_coupom", False)
+        kwargs.setdefault("used_coupom", kwargs.get("coupon_id") is not None)
         kwargs.setdefault("delivery", 0.0)
         super().__init__(**kwargs)
 

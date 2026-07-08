@@ -1,2 +1,6 @@
 from .user_controller import user_controller
 from .auth_controller import auth_controller
+from .coupons_controller import coupons_controller
+from .dish_categories_controller import dish_categories_controller
+from .dishes_controller import dishes_controller
+from .orders_controller import orders_controller

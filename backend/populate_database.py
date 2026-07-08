@@ -22,6 +22,7 @@ def populate_admin_user():
         existing_user = User(email=admin_email)
         db.session.add(existing_user)
 
+    existing_user.role = User.ROLE_ADMIN
     existing_user.password = admin_password
     db.session.commit()
 
