@@ -52,6 +52,7 @@ def create_app():
         dish_categories_controller,
         dishes_controller,
         orders_controller,
+        recommendations_controller,
     )
 
     app.register_blueprint(user_controller)
@@ -60,6 +61,7 @@ def create_app():
     app.register_blueprint(dish_categories_controller)
     app.register_blueprint(dishes_controller)
     app.register_blueprint(orders_controller)
+    app.register_blueprint(recommendations_controller)
 
     api.register(app)
 

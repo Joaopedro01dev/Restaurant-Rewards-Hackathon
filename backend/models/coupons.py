@@ -5,10 +5,12 @@ class Coupons(db.Model):
     __tablename__ = "coupons"
 
     id = db.Column(db.Integer, primary_key=True)
-    code = db.Column(db.String(10), nullable=False, unique=True)
+    code = db.Column(db.String(64), nullable=False, unique=True)
+    description = db.Column(db.String(255), nullable=True)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    points_required = db.Column(db.Integer, nullable=False, default=0)
     title = db.Column(db.String(64), nullable=False, unique=True)
     value = db.Column(db.Float, nullable=False, default=0.0)
-    points_required = db.Column(db.Integer, nullable=False, default=0)
 
     @property
     def normalized_code(self) -> str:
