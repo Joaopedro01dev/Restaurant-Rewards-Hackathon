@@ -1,36 +1,44 @@
-# Frontend Template
+# frontend
 
-Template simples com HTML estático, Vue 3 por CDN e JavaScript separado por página.
+This template should help get you started developing with Vue 3 in Vite.
 
-## Estrutura
+## Recommended IDE Setup
 
-- `index.html`: página inicial do template
-- `pages/login.html`: exemplo de formulário de login
-- `js/api.js`: instância do Axios e configuração da `API_URL`
-- `js/auth.js`: armazenamento e remoção do token JWT
-- `js/index.js`: lógica da página inicial
-- `js/login.js`: lógica da página de login
-- `js/components/app-page-note.js`: componente simples de exemplo com `props`
-- `style.css`: CSS base reutilizável
+[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
 
-## Configurando a API
+## Recommended Browser Setup
 
-Edite `js/api.js` e ajuste a constante:
+- Chromium-based browsers (Chrome, Edge, Brave, etc.):
+  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
+  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
+- Firefox:
+  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
+  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
 
-```js
-const API_URL = 'http://localhost:5000'
+## Customize configuration
+
+See [Vite Configuration Reference](https://vite.dev/config/).
+
+## Project Setup
+
+```sh
+npm install
 ```
 
-## Fluxo de autenticação
+### Compile and Hot-Reload for Development
 
-1. A página `pages/login.html` envia `email` e `password` para `POST /auth/login`
-2. O token retornado é salvo no `localStorage`
-3. A `index.html` verifica se existe token
-4. Quando há token, a página chama `GET /users/me` para mostrar os dados do usuário autenticado
+```sh
+npm run dev
+```
 
-## Como criar novas páginas
+### Compile and Minify for Production
 
-1. Crie um novo arquivo em `pages/`
-2. Reaproveite `../style.css`
-3. Importe `../js/auth.js` e `../js/api.js` quando a página precisar falar com a API
-4. Se quiser seguir o exemplo do template, reaproveite o componente `app-page-note`
+```sh
+npm run build
+```
+
+### Lint with [ESLint](https://eslint.org/)
+
+```sh
+npm run lint
+```
