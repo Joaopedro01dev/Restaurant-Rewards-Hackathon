@@ -1,8 +1,16 @@
 <script setup>
 import { RouterLink } from 'vue-router'
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { get, post } from '../services/api'
-import { isLoggedIn as hasSession, logout, saveToken } from '../services/auth'
+import {
+  ensureCurrentUser,
+  loginWithCredentials,
+  logout,
+  MOCK_ADMIN_EMAIL,
+  MOCK_ADMIN_PASSWORD,
+  MOCK_USER_EMAIL,
+  MOCK_USER_PASSWORD,
+  useSession,
+} from '../services/session'
 
 const categories = [
   { icon: 'PZ', label: 'Pizzas' },
@@ -36,10 +44,8 @@ const rememberMe = ref(false)
 const loginLoading = ref(false)
 const errorMessage = ref('')
 const tokenReceived = ref(false)
-const isLoggedIn = ref(hasSession())
-const user = ref(null)
-const authLoading = ref(isLoggedIn.value)
 const loginEmailInput = ref(null)
+const { currentUser: user, isAdmin, isLoggedIn } = useSession()
 
 function formatDate(date) {
   if (!date) {
@@ -50,23 +56,10 @@ function formatDate(date) {
 }
 
 async function fetchCurrentUser() {
-  if (!isLoggedIn.value) {
-    user.value = null
-    authLoading.value = false
-    return
-  }
-
-  authLoading.value = true
-
   try {
-    user.value = await get('/users/me')
+    await ensureCurrentUser()
   } catch (error) {
-    logout()
-    isLoggedIn.value = false
-    user.value = null
     console.error(error)
-  } finally {
-    authLoading.value = false
   }
 }
 
@@ -104,15 +97,11 @@ async function login() {
   loginLoading.value = true
 
   try {
-    const response = await post('/auth/login', {
+    await loginWithCredentials({
       email: trimmedEmail,
       password: password.value,
     })
-
-    saveToken(response.access_token)
-    isLoggedIn.value = true
     tokenReceived.value = true
-    await fetchCurrentUser()
     closeLoginPanel()
   } catch (error) {
     errorMessage.value = 'Nao foi possivel fazer login.'
@@ -124,8 +113,6 @@ async function login() {
 
 function handleLogout() {
   logout()
-  isLoggedIn.value = false
-  user.value = null
 }
 
 onMounted(() => {
@@ -152,10 +139,10 @@ onBeforeUnmount(() => {
 
         <nav class="main-nav" aria-label="Navegacao principal">
           <a class="nav-link nav-link-active" href="#inicio">Inicio</a>
-          <a class="nav-link" href="#cardapio">Cardapio</a>
-          <a class="nav-link" href="#sobre">Sobre nos</a>
-          <a class="nav-link" href="#galeria">Galeria</a>
-          <a class="nav-link" href="#contato">Contato</a>
+          <RouterLink class="nav-link" to="/cardapio">cárdapio </RouterLink>
+
+          <RouterLink class="nav-link" to="/cupons">cupons</RouterLink>
+          <RouterLink class="nav-link" to="/ranking">Ranking</RouterLink>
         </nav>
 
         <div class="topbar-actions">
@@ -163,6 +150,16 @@ onBeforeUnmount(() => {
             <span>{{ user.email }}</span>
             <small>{{ formatDate(user.created_at) }}</small>
           </div>
+          <RouterLink v-if="isAdmin" class="login-nav-button admin-nav-link" to="/admin">
+            Painel ADM
+          </RouterLink>
+          <RouterLink
+            v-else-if="isLoggedIn"
+            class="login-nav-button admin-nav-link"
+            to="/perfil"
+          >
+            Perfil
+          </RouterLink>
           <button
             v-if="!isLoggedIn"
             class="login-nav-button"
@@ -171,7 +168,7 @@ onBeforeUnmount(() => {
           >
             Login
           </button>
-          <button v-else class="login-nav-button" type="button" @click="handleLogout">
+          <button v-if="isLoggedIn" class="login-nav-button" type="button" @click="handleLogout">
             Sair
           </button>
           <button class="reserve-button" type="button" @click="openLoginPanel">
@@ -189,18 +186,8 @@ onBeforeUnmount(() => {
               </button>
 
               <div class="navbar-login-brand">
-                <div class="navbar-login-brand-sticker">
-                  <span class="navbar-login-brand-title">ROSSO</span>
-                  <span class="navbar-login-brand-subtitle">CUCINA ITALIANA</span>
-                </div>
-              </div>
-
-              <div class="navbar-login-headline">
-                <h2>
-                  <span>Tradicao que se sente.</span>
-                  <span class="navbar-login-headline-accent">Sabor que fica.</span>
-                </h2>
-                <p>Faca login para continuar</p>
+               
+                <p>Faça login para continuar</p>
               </div>
 
               <form class="navbar-login-form" @submit.prevent="login">
@@ -238,6 +225,14 @@ onBeforeUnmount(() => {
                 {{ errorMessage }}
               </p>
               <p v-if="tokenReceived" class="navbar-login-status">Login realizado com sucesso.</p>
+              <p class="navbar-login-status">
+                Admin mock: <strong>{{ MOCK_ADMIN_EMAIL }}</strong> / senha:
+                <strong>{{ MOCK_ADMIN_PASSWORD }}</strong>
+              </p>
+              <p class="navbar-login-status">
+                User mock: <strong>{{ MOCK_USER_EMAIL }}</strong> / senha:
+                <strong>{{ MOCK_USER_PASSWORD }}</strong>
+              </p>
 
               <div class="navbar-login-divider">
                 <span>ou</span>
@@ -255,7 +250,7 @@ onBeforeUnmount(() => {
               </div>
 
               <p class="navbar-login-register">
-                Ainda nao tem uma conta?
+                Ainda não tem uma conta?
                 <a class="navbar-login-register-link" href="/">Cadastre-se</a>
               </p>
             </section>
@@ -267,7 +262,7 @@ onBeforeUnmount(() => {
         <div class="hero-copy">
           <span class="hero-doodle hero-doodle-left">❛❛</span>
           <h1 class="hero-title">
-            <span>Tradicao</span>
+            <span>Tradição</span>
             <span>Que Se Sente.</span>
             <span class="hero-title-accent">Sabor Que</span>
             <span class="hero-title-accent">Fica.</span>
@@ -280,7 +275,7 @@ onBeforeUnmount(() => {
           </p>
 
           <div class="hero-actions">
-            <RouterLink class="cta-button" to="/cardapio">Ver cardapio →</RouterLink>
+            <RouterLink class="cta-button" to="/cardapio">Ver cárdapio →</RouterLink>
             <a class="story-link" href="#sobre">Conheca nossa historia ✦</a>
           </div>
         </div>

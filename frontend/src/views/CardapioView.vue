@@ -1,5 +1,10 @@
 <script setup>
 import { RouterLink } from 'vue-router'
+import { useRouter } from 'vue-router'
+import { logout, useSession } from '../services/session'
+
+const router = useRouter()
+const { isAdmin, isLoggedIn } = useSession()
 
 const categories = [
   { label: 'Todos', icon: '▦', active: true },
@@ -36,6 +41,11 @@ const dishes = [
   { name: 'Macarrao a Bolonhesa', price: 'R$ 39,90', tone: 'gold' },
   { name: 'Pizza de Pepperoni', price: 'R$ 47,90', tone: 'red' },
 ]
+
+function handleLogout() {
+  logout()
+  router.push({ name: 'home' })
+}
 </script>
 
 <template>
@@ -53,16 +63,21 @@ const dishes = [
         <nav class="main-nav" aria-label="Navegacao principal">
           <RouterLink class="nav-link" to="/">Inicio</RouterLink>
           <RouterLink class="nav-link nav-link-active" to="/cardapio">Cardapio</RouterLink>
-          <a class="nav-link" href="#promocoes">Cupons</a>
-          <a class="nav-link" href="#sobre">Sobre nos</a>
+          <RouterLink class="nav-link" to="/cupons">Cupons</RouterLink>
+          <RouterLink class="nav-link" to="/ranking">Ranking</RouterLink>
         </nav>
 
         <div class="menu-actions">
-          <RouterLink class="login-nav-button menu-login-link" to="/">Login</RouterLink>
-          <div class="topbar-user-card menu-points-card">
-            <span>Seus pontos</span>
-            <strong>1.250 <small>pts</small></strong>
-          </div>
+          <RouterLink v-if="isAdmin" class="login-nav-button menu-login-link" to="/admin">
+            Painel ADM
+          </RouterLink>
+          <RouterLink v-else-if="isLoggedIn" class="login-nav-button menu-login-link" to="/perfil">
+            Perfil
+          </RouterLink>
+          <RouterLink v-else class="login-nav-button menu-login-link" to="/">Login</RouterLink>
+          <button v-if="isLoggedIn" class="login-nav-button menu-login-link" type="button" @click="handleLogout">
+            Sair
+          </button>
         </div>
       </header>
 
