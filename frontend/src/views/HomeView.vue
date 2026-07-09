@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { getDishes, getErrorMessage, getRecommendations } from '../services/api'
 import { withDishImage } from '../services/dishImages'
 import { ensureCurrentUser, loginWithCredentials, logout, useSession } from '../services/session'
+import meninaImage from '../../comidas/menina.png'
 
 const route = useRoute()
 const router = useRouter()
@@ -350,7 +351,7 @@ onBeforeUnmount(() => {
         <div class="hero-art">
           <div class="hero-splash" />
           <div class="hero-placeholder">
-            <span class="placeholder-tag">Espaco da ilustracao principal</span>
+            <img class="hero-placeholder-image" :src="meninaImage" alt="Ilustracao principal da Rosso" />
           </div>
           <div class="speech-bubble">
             <span>Cupons</span>

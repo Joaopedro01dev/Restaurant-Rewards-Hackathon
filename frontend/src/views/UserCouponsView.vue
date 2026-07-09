@@ -154,7 +154,6 @@ onMounted(() => {
           <RouterLink class="nav-link" to="/">Inicio</RouterLink>
           <RouterLink class="nav-link" to="/cardapio">Cardapio</RouterLink>
           <RouterLink class="nav-link nav-link-active" to="/cupons">Cupons</RouterLink>
-          <RouterLink class="nav-link" to="/perfil">Perfil</RouterLink>
         </nav>
 
         <div class="profile-actions">
