@@ -1,16 +1,13 @@
 <script setup>
-import { RouterLink } from 'vue-router'
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import {
-  ensureCurrentUser,
-  loginWithCredentials,
-  logout,
-  MOCK_ADMIN_EMAIL,
-  MOCK_ADMIN_PASSWORD,
-  MOCK_USER_EMAIL,
-  MOCK_USER_PASSWORD,
-  useSession,
-} from '../services/session'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { getDishes, getErrorMessage, getRecommendations } from '../services/api'
+import { withDishImage } from '../services/dishImages'
+import { ensureCurrentUser, loginWithCredentials, logout, useSession } from '../services/session'
+
+const route = useRoute()
+const router = useRouter()
+const { currentUser, isAdmin, isCustomer, isLoggedIn } = useSession()
 
 const categories = [
   { icon: 'PZ', label: 'Pizzas' },
@@ -20,61 +17,137 @@ const categories = [
   { icon: 'BB', label: 'Bebidas' },
 ]
 
-const featuredDishes = [
-  { title: 'Pizza Margherita', price: 'R$ 54,90', imageLabel: 'Espaco da imagem da pizza' },
-  { title: 'Carbonara', price: 'R$ 42,90', imageLabel: 'Espaco da imagem da massa' },
-  { title: 'Tiramisu', price: 'R$ 24,90', imageLabel: 'Espaco da imagem da sobremesa' },
-]
-
 const serviceItems = [
   { icon: 'DL', title: 'Entrega Rapida', text: 'Receba em casa com rapidez e seguranca.' },
-  {
-    icon: 'FR',
-    title: 'Ingredientes Frescos',
-    text: 'Selecionamos os melhores ingredientes todos os dias.',
-  },
+  { icon: 'FR', title: 'Ingredientes Frescos', text: 'Selecionamos os melhores ingredientes todos os dias.' },
   { icon: 'PG', title: 'Pagamento Seguro', text: 'Seus dados protegidos em todas as compras.' },
   { icon: 'AT', title: 'Atendimento', text: 'Fale conosco sempre que precisar.' },
 ]
 
 const loginPanelOpen = ref(false)
-const email = ref('')
-const password = ref('')
-const rememberMe = ref(false)
+const loginEmail = ref('')
+const loginPassword = ref('')
 const loginLoading = ref(false)
-const errorMessage = ref('')
-const tokenReceived = ref(false)
+const loginError = ref('')
+const featuredDishes = ref([])
+const featuredLoading = ref(false)
+const featuredMessage = ref('')
+const dashboardLoading = ref(false)
+const dashboardError = ref('')
+const dashboardEmpty = ref('')
+const recommendations = ref([])
 const loginEmailInput = ref(null)
-const { currentUser: user, isAdmin, isLoggedIn } = useSession()
+
+const dashboardRecommendations = computed(() => recommendations.value.slice(0, 3))
 
 function formatDate(date) {
-  if (!date) {
-    return '-'
-  }
-
-  return new Date(date).toLocaleString('pt-BR')
+  return date ? new Date(date).toLocaleDateString('pt-BR') : '-'
 }
 
-async function fetchCurrentUser() {
+function formatCurrency(value) {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(Number(value || 0))
+}
+
+function formatRewardType(type) {
+  const labels = {
+    free_delivery: 'Entrega gratis',
+    free_drink: 'Bebida gratis',
+    free_dessert: 'Sobremesa gratis',
+    free_side_dish: 'Acompanhamento gratis',
+    combo_upgrade: 'Upgrade de combo',
+    discount_5_percent: 'Desconto 5%',
+    discount_10_percent: 'Desconto 10%',
+    discount_25_percent: 'Desconto 25%',
+  }
+
+  return labels[type] || type
+}
+
+function formatProbability(value) {
+  return `${Math.round(Number(value || 0) * 100)}%`
+}
+
+async function loadFeaturedDishes() {
+  if (!isLoggedIn.value) {
+    featuredDishes.value = []
+    featuredMessage.value = 'Faca login para ver os pratos carregados pelo backend.'
+    featuredLoading.value = false
+    return
+  }
+
+  featuredLoading.value = true
+  featuredMessage.value = ''
+
+  try {
+    const dishes = await getDishes()
+    featuredDishes.value = dishes.map(withDishImage).slice(0, 3)
+  } catch (error) {
+    featuredDishes.value = []
+
+    if (error?.status !== 401) {
+      featuredMessage.value = getErrorMessage(error, 'Nao foi possivel carregar os pratos.')
+    }
+  } finally {
+    featuredLoading.value = false
+  }
+}
+
+async function loadRecommendations() {
+  if (!isCustomer.value) {
+    recommendations.value = []
+    dashboardError.value = ''
+    dashboardEmpty.value = ''
+    return
+  }
+
+  dashboardLoading.value = true
+  dashboardError.value = ''
+  dashboardEmpty.value = ''
+
+  try {
+    const response = await getRecommendations()
+    recommendations.value = response.ranked_rewards || []
+
+    if (!recommendations.value.length) {
+      dashboardEmpty.value = 'Nenhuma recomendacao disponivel ainda.'
+    }
+  } catch (error) {
+    recommendations.value = []
+
+    if (error?.status === 404) {
+      dashboardEmpty.value = 'No recommendations yet. Place an order first.'
+      return
+    }
+
+    dashboardError.value = getErrorMessage(error, 'Nao foi possivel carregar as recomendacoes.')
+  } finally {
+    dashboardLoading.value = false
+  }
+}
+
+async function loadSessionData() {
   try {
     await ensureCurrentUser()
   } catch (error) {
     console.error(error)
   }
+
+  await Promise.all([loadFeaturedDishes(), loadRecommendations()])
 }
 
 async function openLoginPanel() {
   loginPanelOpen.value = true
-  errorMessage.value = ''
-  tokenReceived.value = false
+  loginError.value = ''
   await nextTick()
   loginEmailInput.value?.focus()
 }
 
 function closeLoginPanel() {
   loginPanelOpen.value = false
-  errorMessage.value = ''
-  tokenReceived.value = false
+  loginError.value = ''
 }
 
 function handleEscape(event) {
@@ -83,14 +156,11 @@ function handleEscape(event) {
   }
 }
 
-async function login() {
-  const trimmedEmail = email.value.trim()
+async function submitLogin() {
+  loginError.value = ''
 
-  errorMessage.value = ''
-  tokenReceived.value = false
-
-  if (trimmedEmail === '' || password.value === '') {
-    errorMessage.value = 'Preencha email e senha.'
+  if (loginEmail.value.trim() === '' || loginPassword.value === '') {
+    loginError.value = 'Preencha email e senha.'
     return
   }
 
@@ -98,14 +168,15 @@ async function login() {
 
   try {
     await loginWithCredentials({
-      email: trimmedEmail,
-      password: password.value,
+      email: loginEmail.value.trim(),
+      password: loginPassword.value,
     })
-    tokenReceived.value = true
+
     closeLoginPanel()
+    await loadRecommendations()
+    router.replace({ name: 'home' })
   } catch (error) {
-    errorMessage.value = 'Nao foi possivel fazer login.'
-    console.error(error)
+    loginError.value = getErrorMessage(error, 'Nao foi possivel fazer login.')
   } finally {
     loginLoading.value = false
   }
@@ -113,10 +184,37 @@ async function login() {
 
 function handleLogout() {
   logout()
+  recommendations.value = []
+  dashboardEmpty.value = ''
+  dashboardError.value = ''
+  router.push({ name: 'home' })
 }
 
+function handleReserveClick() {
+  if (isCustomer.value) {
+    router.push({ name: 'cardapio' })
+    return
+  }
+
+  openLoginPanel()
+}
+
+watch(
+  () => [route.query.auth, route.query.expired],
+  async ([authQuery, expiredQuery]) => {
+    if (authQuery === 'login') {
+      if (expiredQuery === '1') {
+        loginError.value = 'Your session expired. Please log in again.'
+      }
+
+      await openLoginPanel()
+    }
+  },
+  { immediate: true },
+)
+
 onMounted(() => {
-  fetchCurrentUser()
+  loadSessionData()
   window.addEventListener('keydown', handleEscape)
 })
 
@@ -134,45 +232,37 @@ onBeforeUnmount(() => {
             <span class="brand-title">ROSSO</span>
             <span class="brand-subtitle">CUCINA ITALIANA</span>
           </div>
-          <span class="spark spark-left">✦</span>
+          <span class="spark spark-left">*</span>
         </div>
 
         <nav class="main-nav" aria-label="Navegacao principal">
           <a class="nav-link nav-link-active" href="#inicio">Inicio</a>
-          <RouterLink class="nav-link" to="/cardapio">cárdapio </RouterLink>
-
-          <RouterLink class="nav-link" to="/cupons">cupons</RouterLink>
-          <RouterLink class="nav-link" to="/ranking">Ranking</RouterLink>
+          <RouterLink class="nav-link" to="/cardapio">Cardapio</RouterLink>
+          <RouterLink v-if="!isAdmin" class="nav-link" to="/cupons">Cupons</RouterLink>
+          <RouterLink v-if="isAdmin" class="nav-link" to="/ranking">Ranking</RouterLink>
         </nav>
 
         <div class="topbar-actions">
-          <div v-if="isLoggedIn && user" class="topbar-user-card">
-            <span>{{ user.email }}</span>
-            <small>{{ formatDate(user.created_at) }}</small>
+          <div v-if="isLoggedIn && currentUser" class="topbar-user-card">
+            <span>{{ currentUser.email }}</span>
+            <small>
+              {{ isCustomer ? `${currentUser.points} pontos` : `Desde ${formatDate(currentUser.created_at)}` }}
+            </small>
           </div>
           <RouterLink v-if="isAdmin" class="login-nav-button admin-nav-link" to="/admin">
             Painel ADM
           </RouterLink>
-          <RouterLink
-            v-else-if="isLoggedIn"
-            class="login-nav-button admin-nav-link"
-            to="/perfil"
-          >
+          <RouterLink v-else-if="isLoggedIn" class="login-nav-button admin-nav-link" to="/perfil">
             Perfil
           </RouterLink>
-          <button
-            v-if="!isLoggedIn"
-            class="login-nav-button"
-            type="button"
-            @click="openLoginPanel"
-          >
+          <button v-if="!isLoggedIn" class="login-nav-button" type="button" @click="openLoginPanel">
             Login
           </button>
           <button v-if="isLoggedIn" class="login-nav-button" type="button" @click="handleLogout">
             Sair
           </button>
-          <button class="reserve-button" type="button" @click="openLoginPanel">
-            Reservar mesa →
+          <button class="reserve-button" type="button" @click="handleReserveClick">
+            Pedir agora
           </button>
         </div>
       </header>
@@ -186,72 +276,44 @@ onBeforeUnmount(() => {
               </button>
 
               <div class="navbar-login-brand">
-               
-                <p>Faça login para continuar</p>
+            
               </div>
 
-              <form class="navbar-login-form" @submit.prevent="login">
+              <form class="navbar-login-form" @submit.prevent="submitLogin">
                 <label class="navbar-login-field">
-                  <span class="navbar-login-field-icon">◯</span>
+                  <span class="navbar-login-field-icon">@</span>
                   <input
                     ref="loginEmailInput"
-                    v-model="email"
+                    v-model="loginEmail"
                     type="email"
-                    placeholder="E-mail ou telefone"
+                    placeholder="E-mail"
                   />
                 </label>
 
                 <label class="navbar-login-field">
-                  <span class="navbar-login-field-icon">⌂</span>
-                  <input v-model="password" type="password" placeholder="Senha" />
-                  <span class="navbar-login-field-icon navbar-login-field-icon-right">◔</span>
+                  <span class="navbar-login-field-icon">*</span>
+                  <input v-model="loginPassword" type="password" placeholder="Senha" />
                 </label>
-
-                <div class="navbar-login-meta">
-                  <label class="navbar-login-remember">
-                    <input v-model="rememberMe" type="checkbox" />
-                    <span>Lembrar-me</span>
-                  </label>
-
-                  <a class="navbar-login-forgot" href="/">Esqueceu sua senha?</a>
-                </div>
 
                 <button type="submit" class="navbar-login-submit" :disabled="loginLoading">
                   {{ loginLoading ? 'Entrando...' : 'Entrar' }}
                 </button>
               </form>
 
-              <p v-if="errorMessage" class="navbar-login-status navbar-login-status-error">
-                {{ errorMessage }}
-              </p>
-              <p v-if="tokenReceived" class="navbar-login-status">Login realizado com sucesso.</p>
-              <p class="navbar-login-status">
-                Admin mock: <strong>{{ MOCK_ADMIN_EMAIL }}</strong> / senha:
-                <strong>{{ MOCK_ADMIN_PASSWORD }}</strong>
-              </p>
-              <p class="navbar-login-status">
-                User mock: <strong>{{ MOCK_USER_EMAIL }}</strong> / senha:
-                <strong>{{ MOCK_USER_PASSWORD }}</strong>
+              <p v-if="loginError" class="navbar-login-status navbar-login-status-error">
+                {{ loginError }}
               </p>
 
-              <div class="navbar-login-divider">
-                <span>ou</span>
-              </div>
-
-              <div class="navbar-login-socials">
-                <button class="navbar-login-social" type="button">
-                  <span class="navbar-login-social-icon">G</span>
-                  <span>Entrar com Google</span>
-                </button>
-                <button class="navbar-login-social" type="button">
-                  <span class="navbar-login-social-icon">A</span>
-                  <span>Entrar com Apple</span>
-                </button>
+              <div class="navbar-login-demo">
+                <p><strong>Admin:</strong> admin@hackathon.local / admin123</p>
+                <p><strong>Cliente:</strong> cust0002@demo.local / demo123</p>
               </div>
 
               <p class="navbar-login-register">
-                Ainda não tem uma conta?
-                <a class="navbar-login-register-link" href="/">Cadastre-se</a>
+                Ainda nao tem uma conta?
+                <RouterLink class="navbar-login-register-link" to="/register" @click="closeLoginPanel">
+                  Cadastre-se
+                </RouterLink>
               </p>
             </section>
           </section>
@@ -260,23 +322,28 @@ onBeforeUnmount(() => {
 
       <section id="inicio" class="hero-grid">
         <div class="hero-copy">
-          <span class="hero-doodle hero-doodle-left">❛❛</span>
+          <span class="hero-doodle hero-doodle-left">##</span>
           <h1 class="hero-title">
             <span>Tradição</span>
             <span>Que Se Sente.</span>
             <span class="hero-title-accent">Sabor Que</span>
             <span class="hero-title-accent">Fica.</span>
           </h1>
-          <span class="hero-doodle hero-doodle-right">❛❛</span>
+          <span class="hero-doodle hero-doodle-right">##</span>
 
           <p class="hero-text">
-            Ingredientes selecionados, receitas artesanais e todo o carinho da cozinha
-            italiana para criar momentos inesqueciveis.
+            Ingredientes selecionados, receitas artesanais e agora um programa de fidelidade
+            conectado ao seu historico de pedidos.
           </p>
 
           <div class="hero-actions">
-            <RouterLink class="cta-button" to="/cardapio">Ver cárdapio →</RouterLink>
-            <a class="story-link" href="#sobre">Conheca nossa historia ✦</a>
+            <RouterLink class="cta-button" to="/cardapio">Ver cardapio</RouterLink>
+            <RouterLink v-if="!isLoggedIn" class="story-link" to="/register">
+              Criar conta
+            </RouterLink>
+            <RouterLink v-else-if="isCustomer" class="story-link" to="/cupons">
+              Ver meus cupons
+            </RouterLink>
           </div>
         </div>
 
@@ -286,13 +353,46 @@ onBeforeUnmount(() => {
             <span class="placeholder-tag">Espaco da ilustracao principal</span>
           </div>
           <div class="speech-bubble">
-            <span>Feito</span>
-            <span>com <strong>amor</strong></span>
-            <span class="bubble-heart">♥</span>
+            <span>Cupons</span>
+            <span>e <strong>pontos</strong></span>
           </div>
-          <span class="floating-star star-top">☆</span>
-          <span class="floating-star star-bottom">☆</span>
-          <span class="hero-arrow">➝</span>
+        </div>
+      </section>
+
+      <section v-if="isCustomer" class="home-dashboard-card">
+        <div class="home-dashboard-head">
+          <div>
+            <p class="section-kicker">Dashboard</p>
+            <h2>Seu programa de fidelidade</h2>
+          </div>
+          <div class="home-dashboard-points">
+            <span>Pontos atuais</span>
+            <strong>{{ currentUser?.points ?? 0 }}</strong>
+          </div>
+        </div>
+
+        <p v-if="dashboardLoading" class="home-status-message">Carregando recomendacoes...</p>
+        <p v-else-if="dashboardError" class="home-status-message home-status-error">
+          {{ dashboardError }}
+        </p>
+        <p v-else-if="dashboardEmpty" class="home-status-message">
+          {{ dashboardEmpty }}
+        </p>
+
+        <div v-else class="home-recommend-grid">
+          <article
+            v-for="reward in dashboardRecommendations"
+            :key="`${reward.reward_type}-${reward.coupon_id}`"
+            class="home-recommend-card"
+          >
+            <small>{{ formatRewardType(reward.reward_type) }}</small>
+            <h3>{{ reward.title }}</h3>
+            <p>Status: {{ reward.status }}</p>
+            <div class="home-recommend-meta">
+              <span>{{ reward.points_required }} pontos</span>
+              <strong>{{ formatProbability(reward.probability) }}</strong>
+            </div>
+          </article>
         </div>
       </section>
 
@@ -312,26 +412,20 @@ onBeforeUnmount(() => {
 
           <article class="promo-banner">
             <div class="promo-burst">
-              <span class="promo-burst-top">Promo da</span>
-              <strong class="promo-burst-bottom">Semana!</strong>
+              <span class="promo-burst-top">Fidelidade</span>
+              <strong class="promo-burst-bottom">ligada!</strong>
             </div>
 
             <div class="promo-content">
               <div class="promo-copy">
-                <h3>Combo Familia</h3>
-                <p>2 pizzas grandes + 1 refri 2L</p>
+                <h3>Peça, ganhe pontos e troque por recompensas</h3>
               </div>
 
               <div class="promo-price">
-                <span>R$</span>
-                <strong>89,90</strong>
+                <strong>Top 3</strong>
               </div>
 
-              <button class="promo-buy" type="button">Peca agora →</button>
-            </div>
-
-            <div class="promo-image-slot">
-              <span>Espaco das imagens do combo</span>
+              <RouterLink class="promo-buy" to="/cupons">Ver recomendacoes</RouterLink>
             </div>
           </article>
         </div>
@@ -340,23 +434,32 @@ onBeforeUnmount(() => {
           <div class="featured-header">
             <div class="section-heading">
               <span class="section-kicker">Destaques</span>
-              <h2>Do chef</h2>
+              <h2>Do Chefe</h2>
             </div>
 
-            <a class="view-all-link" href="#galeria">Ver todos →</a>
+            <RouterLink class="view-all-link" to="/cardapio">Ver todos</RouterLink>
           </div>
 
-          <div class="product-grid">
-            <article v-for="dish in featuredDishes" :key="dish.title" class="product-card">
-              <button class="favorite-badge" type="button" aria-label="Favoritar prato">♥</button>
+          <p v-if="featuredLoading" class="home-status-message">Carregando pratos...</p>
+          <p v-else-if="featuredMessage" class="home-status-message">
+            {{ featuredMessage }}
+          </p>
+          <div v-else class="product-grid">
+            <article v-for="dish in featuredDishes" :key="dish.id" class="product-card">
               <div class="product-image-slot">
-                <span>{{ dish.imageLabel }}</span>
+                <img
+                  v-if="dish.imageSrc"
+                  :src="dish.imageSrc"
+                  :alt="dish.imageAlt"
+                  class="product-image-photo"
+                />
+                <span class="product-image-label">{{ dish.category_name || 'Prato' }}</span>
               </div>
               <div class="product-copy">
-                <h3>{{ dish.title }}</h3>
+                <h3>{{ dish.name }}</h3>
                 <div class="product-footer">
-                  <span class="product-price">{{ dish.price }}</span>
-                  <button class="add-button" type="button" aria-label="Adicionar item">+</button>
+                  <span class="product-price">{{ formatCurrency(dish.price) }}</span>
+                  <RouterLink class="add-button" to="/cardapio">+</RouterLink>
                 </div>
               </div>
             </article>

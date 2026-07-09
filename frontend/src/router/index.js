@@ -2,10 +2,12 @@ import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import CardapioView from '../views/CardapioView.vue'
 import AdminView from '../views/AdminView.vue'
+import RegisterView from '../views/RegisterView.vue'
 import UserProfileView from '../views/UserProfileView.vue'
 import UserCouponsView from '../views/UserCouponsView.vue'
 import UserRankingView from '../views/UserRankingView.vue'
-import { ensureCurrentUser, isAdminUser } from '../services/session'
+import { isAuthenticated } from '../services/api'
+import { ensureCurrentUser, isAdminUser, isCustomerUser } from '../services/session'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -14,6 +16,14 @@ const router = createRouter({
       path: '/',
       name: 'home',
       component: HomeView,
+    },
+    {
+      path: '/register',
+      name: 'register',
+      component: RegisterView,
+      meta: {
+        guestOnly: true,
+      },
     },
     {
       path: '/cardapio',
@@ -33,7 +43,7 @@ const router = createRouter({
       name: 'perfil',
       component: UserProfileView,
       meta: {
-        requiresAuth: true,
+        requiresUser: true,
       },
     },
     {
@@ -41,7 +51,7 @@ const router = createRouter({
       name: 'cupons',
       component: UserCouponsView,
       meta: {
-        requiresAuth: true,
+        requiresUser: true,
       },
     },
     {
@@ -49,36 +59,65 @@ const router = createRouter({
       name: 'ranking',
       component: UserRankingView,
       meta: {
-        requiresAuth: true,
+        requiresAdmin: true,
       },
     },
   ],
 })
 
 router.beforeEach(async (to) => {
-  if (!to.meta.requiresAdmin && !to.meta.requiresAuth) {
+  if (to.meta.guestOnly && isAuthenticated()) {
+    return { name: 'home' }
+  }
+
+  if (!to.meta.requiresAdmin && !to.meta.requiresUser) {
     return true
+  }
+
+  if (!isAuthenticated()) {
+    return { name: 'home', query: { auth: 'login' } }
   }
 
   try {
     const user = await ensureCurrentUser()
 
+    if (!user) {
+      return {
+        name: 'home',
+        query: {
+          auth: 'login',
+          expired: '1',
+        },
+      }
+    }
+
     if (to.meta.requiresAdmin && isAdminUser(user)) {
       return true
     }
 
-    if (to.meta.requiresAuth && user && !isAdminUser(user)) {
+    if (to.meta.requiresUser && isCustomerUser(user)) {
       return true
+    }
+
+    if (to.meta.requiresAdmin) {
+      return { name: 'perfil' }
+    }
+
+    if (to.meta.requiresUser) {
+      return isAdminUser(user) ? { name: 'admin' } : { name: 'home', query: { auth: 'login' } }
     }
   } catch (error) {
     console.error(error)
+    return {
+      name: 'home',
+      query: {
+        auth: 'login',
+        expired: '1',
+      },
+    }
   }
 
-  if (to.meta.requiresAuth || to.meta.requiresAdmin) {
-    return { name: 'home' }
-  }
-
-  return { name: 'home' }
+  return { name: 'home', query: { auth: 'login' } }
 })
 
 export default router
