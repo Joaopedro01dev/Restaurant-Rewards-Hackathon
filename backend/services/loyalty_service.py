@@ -19,15 +19,34 @@ class AlreadyRedeemedError(LoyaltyError):
     """Raised when a user already has the same reward active."""
 
 
-def calculate_points_earned(order_total: float) -> int:
+def calculate_points_earned(
+    dish_price: float,
+    delivery_fee: float = 0.0,
+    coupon_discount_value: float = 0.0,
+    dish_category: str | None = None,
+) -> int:
     """
-    Challenge rule: R$1.00 spent = 1 point.
+    Calculates points using the same rule as the dataset.
 
-    We use the final paid total, after discounts. The int() keeps it simple for
-    the hackathon: R$49.90 becomes 49 points.
+    Dataset rule:
+        net_value = max(1.0, dish_price + delivery_fee - coupon_discount_value)
+        points_earned = max(1, round(net_value * 1.25)) if dish_category == "combo" else max(1, round(net_value))
+
+    In the backend, `dish_price` can be the order subtotal when quantity > 1.
+    That means the formula still works for multi-item orders.
     """
 
-    return max(int(order_total), 0)
+    net_value = max(
+        1.0,
+        float(dish_price or 0.0)
+        + float(delivery_fee or 0.0)
+        - float(coupon_discount_value or 0.0),
+    )
+
+    normalized_category = (dish_category or "").strip().lower()
+    multiplier = 1.25 if normalized_category == "combo" else 1.0
+
+    return max(1, round(net_value * multiplier))
 
 
 def _coupon_reward_type(coupon: Coupons) -> str:
@@ -157,12 +176,25 @@ def mark_redemption_used(redemption: RewardRedemption):
     redemption.used_at = datetime.now(timezone.utc)
 
 
-def apply_points_after_order(user: User, order_total: float) -> int:
+def apply_points_after_order(
+    user: User,
+    dish_price: float,
+    delivery_fee: float = 0.0,
+    coupon_discount_value: float = 0.0,
+    dish_category: str | None = None,
+) -> int:
     """
     Adds points earned from an order to the user's balance.
+
+    Uses the dataset formula implemented in calculate_points_earned().
     Returns the amount of points earned.
     """
 
-    points_earned = calculate_points_earned(order_total)
+    points_earned = calculate_points_earned(
+        dish_price=dish_price,
+        delivery_fee=delivery_fee,
+        coupon_discount_value=coupon_discount_value,
+        dish_category=dish_category,
+    )
     user.points = int(user.points or 0) + points_earned
     return points_earned

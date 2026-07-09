@@ -67,3 +67,7 @@ python main.py
 ```
 
 A aplicação sobe em `http://localhost:5000` e a documentação da API fica em `http://localhost:5000/docs`.
+
+
+Test model on testing data:
+python scripts/evaluate_model_on_test_answer_key.py --orders orders_test.csv --answers reward_targets_test_answer_key.csv --model ml/reward_recommender_bundle.pkl

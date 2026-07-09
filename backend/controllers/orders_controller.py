@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from spectree import Response
 
-from models import Coupons, Dishe, Order, OrderHistory, RewardRedemption
+from models import Coupons, Dishe, Dish_Categories, Order, OrderHistory, RewardRedemption
 from services.loyalty_service import (
     apply_points_after_order,
     calculate_coupon_discount_value,
@@ -105,6 +105,17 @@ def _get_dish_name_map(dishe_ids: set[int]) -> dict[int, str]:
     dishes = db.session.scalars(select(Dishe).where(Dishe.id.in_(dishe_ids))).all()
 
     return {dish.id: dish.name for dish in dishes}
+
+
+def _get_dish_category_name(dish: Dishe) -> str:
+    if dish.category_id is None:
+        return "unknown"
+
+    category = db.session.get(Dish_Categories, dish.category_id)
+    if category is None:
+        return "unknown"
+
+    return category.name
 
 
 def _list_orders_response(orders: list[Order]) -> list[dict]:
@@ -232,7 +243,8 @@ def create_order():
     1. Validate dish.
     2. Validate active reward redemption if one is being used.
     3. Calculate subtotal, discount and final total.
-    4. Add points automatically using R$1.00 = 1 point.
+    4. Add points automatically using the same dataset formula:
+       combo orders earn 1.25x points, other categories earn 1x points.
     5. Store snapshot fields needed by the AI model.
     6. Mark reward redemption as used.
     """
@@ -270,6 +282,8 @@ def create_order():
 
     dish_price = float(dish.price or 0.0)
     subtotal = round(dish_price * quantity, 2)
+    dish_category = _get_dish_category_name(dish)
+
     coupon_discount_value = calculate_coupon_discount_value(
         subtotal=subtotal,
         delivery_fee=delivery_fee,
@@ -281,8 +295,15 @@ def create_order():
         discount_value=coupon_discount_value,
     )
 
-    # Points are added after the final paid value is calculated.
-    points_earned = apply_points_after_order(current_user, final_total)
+    # Points use the dataset formula, not only int(final_total):
+    # combo = round(net_value * 1.25), other categories = round(net_value).
+    points_earned = apply_points_after_order(
+        current_user,
+        dish_price=subtotal,
+        delivery_fee=delivery_fee,
+        coupon_discount_value=coupon_discount_value,
+        dish_category=dish_category,
+    )
     points_balance_after_order = int(current_user.points or 0)
 
     if redemption is not None:

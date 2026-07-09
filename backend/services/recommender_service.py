@@ -235,15 +235,84 @@ def build_customer_features_for_user(user: User) -> pd.DataFrame:
     return customer_features
 
 
-def _prepare_model_input(features: pd.DataFrame, feature_columns: list[str] | None) -> pd.DataFrame:
+def _expected_input_columns(model: Any, feature_columns: list[str] | None) -> list[str] | None:
+    """
+    Returns the raw input columns expected by the trained sklearn pipeline.
+
+    Why this exists:
+    - In Colab, the model was trained with columns like share_category_dessert
+      and share_category_drink.
+    - In production, /recommendations/me builds features for ONE customer at a
+      time. If that customer never ordered dessert, pandas.crosstab will not
+      create share_category_dessert.
+    - sklearn's ColumnTransformer requires every column seen during training to
+      exist at prediction time, even if the value should simply be 0.
+
+    So we use the fitted pipeline/preprocessor metadata as the source of truth,
+    and only fall back to the saved feature_columns from the joblib bundle
+    when that metadata is not available.
+    """
+
+    # Most likely case: Pipeline([("preprocessor", ColumnTransformer(...)), ...])
+    # Prefer the fitted preprocessor metadata because it is the source of truth
+    # for what sklearn will require at predict_proba time.
+    preprocessor = None
+    if hasattr(model, "named_steps"):
+        preprocessor = model.named_steps.get("preprocessor")
+
+    if preprocessor is not None:
+        names = getattr(preprocessor, "feature_names_in_", None)
+        if names is not None:
+            return list(names)
+
+        columns: list[str] = []
+        transformers = getattr(preprocessor, "transformers_", None) or getattr(
+            preprocessor, "transformers", []
+        )
+        for _, _, cols in transformers:
+            if cols is None or cols == "drop":
+                continue
+            if isinstance(cols, slice):
+                continue
+            if isinstance(cols, str):
+                columns.append(cols)
+            else:
+                try:
+                    columns.extend(list(cols))
+                except TypeError:
+                    pass
+
+        if columns:
+            # Preserve order and remove duplicates.
+            return list(dict.fromkeys(columns))
+
+    names = getattr(model, "feature_names_in_", None)
+    if names is not None:
+        return list(names)
+
+    if feature_columns:
+        return list(feature_columns)
+
+    return None
+
+
+def _prepare_model_input(
+    features: pd.DataFrame,
+    feature_columns: list[str] | None,
+    model: Any | None = None,
+) -> pd.DataFrame:
     model_input = features.drop(
         columns=["customer_id", "first_order_datetime", "last_order_datetime"],
         errors="ignore",
     )
 
-    if feature_columns:
-        # Missing share columns become 0. Extra production-only columns are dropped.
-        model_input = model_input.reindex(columns=feature_columns, fill_value=0)
+    expected_columns = _expected_input_columns(model, feature_columns) if model is not None else feature_columns
+
+    if expected_columns:
+        # Missing training-time columns become 0. Extra production-only columns are dropped.
+        # This is the important fix for errors like:
+        # ValueError: columns are missing: {'share_category_dessert', 'share_category_drink'}
+        model_input = model_input.reindex(columns=expected_columns, fill_value=0)
 
     return model_input
 
@@ -381,7 +450,7 @@ def get_recommendations_for_user(user: User, top_k: int | None = None) -> dict[s
     feature_columns = bundle.get("feature_columns")
 
     features = build_customer_features_for_user(user)
-    model_input = _prepare_model_input(features, feature_columns)
+    model_input = _prepare_model_input(features, feature_columns, model)
 
     probabilities = model.predict_proba(model_input)[0]
     classes = _model_classes(model)
