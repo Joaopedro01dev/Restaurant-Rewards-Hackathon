@@ -233,7 +233,6 @@ onBeforeUnmount(() => {
             <span class="brand-title">ROSSO</span>
             <span class="brand-subtitle">CUCINA ITALIANA</span>
           </div>
-          <span class="spark spark-left">*</span>
         </div>
 
         <nav class="main-nav" aria-label="Navegacao principal">

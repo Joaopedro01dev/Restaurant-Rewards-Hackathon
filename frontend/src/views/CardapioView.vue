@@ -62,6 +62,10 @@ function formatCurrency(value) {
   }).format(Number(value || 0))
 }
 
+function formatDate(date) {
+  return date ? new Date(date).toLocaleDateString('pt-BR') : '-'
+}
+
 function formatTone(category) {
   const toneMap = {
     pizza: 'red',
@@ -192,6 +196,19 @@ function handleLogout() {
   router.push({ name: 'home' })
 }
 
+function handleLogin() {
+  router.push({ name: 'home', query: { auth: 'login' } })
+}
+
+function handleReserveClick() {
+  if (!isLoggedIn.value) {
+    handleLogin()
+    return
+  }
+
+  router.push({ name: 'cupons' })
+}
+
 onMounted(async () => {
   try {
     await ensureCurrentUser()
@@ -207,7 +224,7 @@ onMounted(async () => {
 <template>
   <main class="menu-page">
     <section class="menu-shell">
-      <header class="menu-topbar">
+      <header class="topbar">
         <div class="brand-mark">
           <div class="brand-sticker">
             <span class="brand-title">ROSSO</span>
@@ -220,20 +237,30 @@ onMounted(async () => {
           <RouterLink class="nav-link" to="/">Inicio</RouterLink>
           <RouterLink class="nav-link nav-link-active" to="/cardapio">Cardapio</RouterLink>
           <RouterLink v-if="!isAdmin" class="nav-link" to="/cupons">Cupons</RouterLink>
-          <RouterLink v-if="!isAdmin && isLoggedIn" class="nav-link" to="/perfil">Perfil</RouterLink>
-          <RouterLink v-if="isAdmin" class="nav-link" to="/admin">Painel ADM</RouterLink>
+          <RouterLink v-if="isAdmin" class="nav-link" to="/ranking">Ranking</RouterLink>
         </nav>
 
-        <div class="menu-actions">
-          <div v-if="isLoggedIn && !isAdmin" class="menu-points-card">
-            <span>Pontos: </span>
-            <strong>{{ currentUser?.points ?? 0 }}</strong>
+        <div class="topbar-actions">
+          <div v-if="isLoggedIn && currentUser" class="topbar-user-card">
+            <span>{{ currentUser.email }}</span>
+            <small>
+              {{ isAdmin ? `Desde ${formatDate(currentUser.created_at)}` : `${currentUser.points} pontos` }}
+            </small>
           </div>
-          <RouterLink v-if="!isLoggedIn" class="login-nav-button menu-login-link" :to="{ name: 'home', query: { auth: 'login' } }">
-            Login
+          <RouterLink v-if="isAdmin" class="login-nav-button admin-nav-link" to="/admin">
+            Painel ADM
           </RouterLink>
+          <RouterLink v-else-if="isLoggedIn" class="login-nav-button admin-nav-link" to="/perfil">
+            Perfil
+          </RouterLink>
+          <button v-if="!isLoggedIn" class="login-nav-button" type="button" @click="handleLogin">
+            Login
+          </button>
           <button v-if="isLoggedIn" class="login-nav-button menu-login-link" type="button" @click="handleLogout">
             Sair
+          </button>
+          <button class="reserve-button" type="button" @click="handleReserveClick">
+            Pedir agora
           </button>
         </div>
       </header>
