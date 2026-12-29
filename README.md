@@ -24,6 +24,14 @@ A plain points program shows everyone the same catalog. Ours looks at each custo
 
 <h2 align="center">The hackathon</h2>
 
+<p align="center">
+  <img src="docs/images/camp-2026.png" alt="Behring Academy Camp 2026" width="190">
+  &nbsp;&nbsp;
+  <img src="docs/images/ifood.png" alt="iFood" width="190">
+</p>
+
+<p align="center"><sub>Behring Academy Camp 2026 · Hackathon sponsored by iFood</sub></p>
+
 [Behring Academy](https://behring.academy) is a free technology program for Brazilian students, run by Fundação Behring. Once a year its students meet in person for a week-long camp. In 2026 the camp included a hackathon sponsored by iFood, with three challenges to choose from.
 
 We chose **Challenge 3: Points and Rewards Program** and built the project from July 7 to 9, 2026.
@@ -244,7 +252,7 @@ python scripts/evaluate_model_on_test_answer_key.py --orders orders_test.csv --a
 
 ## License
 
-The code is available under the [MIT License](LICENSE). The images are not covered by the license.
+The code is available under the [MIT License](LICENSE). The Behring Academy Camp and iFood logos belong to their owners and are shown only to identify the event and its sponsor. They and the other images are not covered by the license.
 
 ---
 
