@@ -144,6 +144,12 @@ The data is fictional, so these numbers show how well the model learned its patt
 
 The full process is in [`Promotion_recommender_model.ipynb`](Promotion_recommender_model.ipynb).
 
+## AI usage
+
+Besides the model we trained, we used **OpenAI Codex** as a coding assistant during the hackathon. It supported development in every area of the project: backend, frontend and AI.
+
+We barely used it on the first day. As the event went on it became a bigger part of our work, and it was important for finishing the project in time. We were careful with our prompts and saved each important step on GitHub, so a bad change could always be undone.
+
 ## Running locally
 
 You need **Python 3.12+** and **Node.js 22.18+ or 24.12+**. The commands below are for PowerShell.
