@@ -81,7 +81,7 @@ The interface is in Portuguese.
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     U([Customer / Restaurant]) --> F[Frontend<br/>Vue 3 + Vite]
     F -->|REST + JWT| B[Backend<br/>Flask API]
     B --> L[Loyalty service<br/>points and redemptions]
